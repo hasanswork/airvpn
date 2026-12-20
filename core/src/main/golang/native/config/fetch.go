@@ -38,11 +38,20 @@ type fetchHeader struct {
 	ProfileUpdateInterval string
 }
 
+// Air VPN: subscription servers pick the config format from the client name and version, and some
+// answer only known Clash Meta for Android versions. Keep the upstream identity this fork is based on.
+const subscriptionUserAgent = "ClashMetaForAndroid/2.11.38.Meta"
+
 func openUrl(ctx context.Context, url string) (io.ReadCloser, fetchHeader, error) {
-	response, err := clashHttp.HttpRequest(ctx, url, http.MethodGet, http.Header{"User-Agent": {"ClashMetaForAndroid/" + app.VersionName()}}, nil)
+	response, err := clashHttp.HttpRequest(ctx, url, http.MethodGet, http.Header{"User-Agent": {subscriptionUserAgent}}, nil)
 
 	if err != nil {
 		return nil, fetchHeader{}, err
+	}
+
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		response.Body.Close()
+		return nil, fetchHeader{}, fmt.Errorf("the subscription server answered %s", response.Status)
 	}
 
 	return response.Body, fetchHeader{
