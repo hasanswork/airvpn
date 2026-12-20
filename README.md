@@ -1,3 +1,41 @@
+# Air VPN
+
+A build of [Clash Meta for Android](https://github.com/MetaCubeX/ClashMetaForAndroid) (v2.11.38) for a TV box that nobody should have to configure. Same app and same subscriptions; three things changed:
+
+1. **Connects by itself.** Opening the app starts the VPN. It also starts when the TV starts.
+2. **Picks the server by itself.** Every profile gets an extra group, **Air Auto**, holding the Singapore, Japan and USA servers of the subscription. It measures them, uses the fastest one that answers, tests again every 3 minutes, and moves to another server when the current one stops answering. Air Auto is placed first in each manual group that lists servers, so it is the default without touching anything. If a profile has no Singapore, Japan or USA server, Air Auto holds all servers.
+3. **Says what it chose.** The main screen shows "Connected through: <server>" after connecting.
+
+It installs next to the original app (`app.airvpn`), so the original can stay until this one is proven.
+
+## Set up (once)
+
+1. Install the APK from [Releases](../../releases) and open **Air VPN**.
+2. **Profiles → + → URL**: paste the subscription link, save, and select the profile.
+3. Go back. The first time, Android asks to allow the VPN: choose OK.
+
+From then on: open the app (or just turn the TV on) and it is connected. A server chosen by hand in **Proxy** overrides Air Auto for that group; choose **Air Auto** there to go back.
+
+## Where the changes are
+
+- `core/src/main/golang/native/config/airauto.go` and one line in `process.go`: the Air Auto group.
+- `app/src/main/java/com/github/kr328/clash/MainActivity.kt`: connect on open, show the chosen server.
+- `app/src/main/java/com/github/kr328/clash/RestartReceiver.kt`: always connect on boot.
+- `build.gradle.kts`, `core/build.gradle.kts`, `design/src/main/res/values/strings.xml`: name, application id, ARM-only build, signing key path.
+
+## Build
+
+JDK 21, Android SDK 35, NDK 29.0.14206865, CMake 3.22.1, Go 1.26.
+
+```
+git submodule update --init --recursive
+./gradlew app:assembleMetaRelease
+```
+
+Licence: GPL-3.0, as upstream. The upstream README follows.
+
+---
+
 ## Clash Meta for Android
 
 A Graphical user interface of [Clash.Meta](https://github.com/MetaCubeX/Clash.Meta) for Android

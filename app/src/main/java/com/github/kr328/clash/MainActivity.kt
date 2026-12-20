@@ -23,11 +23,16 @@ import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
 import com.github.kr328.clash.core.bridge.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import com.github.kr328.clash.core.model.ProxySort
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import com.github.kr328.clash.design.R as DesignR
+
+private const val AIR_AUTO = "Air Auto"
 
 class MainActivity : BaseActivity<MainDesign>() {
     override suspend fun main() {
@@ -36,6 +41,13 @@ class MainActivity : BaseActivity<MainDesign>() {
         setContentDesign(design)
 
         design.fetch()
+
+        // Air VPN: opening the app connects by itself.
+        if (!clashRunning && !autoStarted) {
+            autoStarted = true
+            design.startClash()
+        }
+        if (clashRunning) design.reportServer(retest = true)
 
         val ticker = ticker(TimeUnit.SECONDS.toMillis(1))
 
@@ -46,7 +58,10 @@ class MainActivity : BaseActivity<MainDesign>() {
                         Event.ActivityStart,
                         Event.ServiceRecreated,
                         Event.ClashStop, Event.ClashStart,
-                        Event.ProfileLoaded, Event.ProfileChanged -> design.fetch()
+                        Event.ProfileLoaded, Event.ProfileChanged -> {
+                            design.fetch()
+                            if (it == Event.ProfileLoaded) design.reportServer(retest = false)
+                        }
                         else -> Unit
                     }
                 }
@@ -103,6 +118,27 @@ class MainActivity : BaseActivity<MainDesign>() {
 
         withProfile {
             setProfileName(queryActive()?.name)
+        }
+    }
+
+    private var autoStarted = false
+
+    /** Shows which server the automatic group picked (after an optional fresh speed test). */
+    private fun MainDesign.reportServer(retest: Boolean) {
+        launch {
+            try {
+                if (retest) withClash { healthCheck(AIR_AUTO) }
+                var now = ""
+                for (i in 0 until 12) {
+                    now = withClash { queryProxyGroup(AIR_AUTO, ProxySort.Default) }.now
+                    if (now.isNotEmpty()) break
+                    delay(1000)
+                }
+                if (now.isNotEmpty() && clashRunning)
+                    showToast("Connected through: $now", ToastDuration.Long)
+            } catch (e: Exception) {
+                // the profile has no automatic group (nothing to report)
+            }
         }
     }
 
